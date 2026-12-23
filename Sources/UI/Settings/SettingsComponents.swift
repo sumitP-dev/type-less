@@ -131,3 +131,46 @@ struct KeyTestButton: View {
         }
     }
 }
+
+/// Picks the speaking language: Auto-detect, Hinglish, then every language by English name,
+/// each shown with its own name too ("Hindi · हिन्दी").
+struct LanguagePicker: View {
+    @Binding var code: String
+
+    var body: some View {
+        let current = SpeechLanguage.resolve(code)
+        // A code set outside the app (defaults write) still shows up as the selection.
+        let extra = SpeechLanguage.all.contains(current) ? [] : [current]
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Speaking language", selection: Binding(get: { current.code }, set: { code = $0 })) {
+                Text(SpeechLanguage.auto.displayName).tag(SpeechLanguage.auto.code)
+                Text(SpeechLanguage.hinglish.displayName).tag(SpeechLanguage.hinglish.code)
+                Divider()
+                ForEach(extra + SpeechLanguage.languages) { language in
+                    Text(language.displayName).tag(language.code)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(maxWidth: 360, alignment: .leading)
+
+            Text(LanguagePicker.hint(for: current))
+                .font(.tlSans(11))
+                .foregroundStyle(TLColor.faint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    static func hint(for language: SpeechLanguage) -> String {
+        if language.isAuto {
+            return "Detected each time you speak. Picking your language is faster and more accurate, especially for short phrases."
+        }
+        if language.isMixed {
+            return "Mix Hindi and English freely; it's typed in Roman letters. Needs \u{201C}Clean up my words\u{201D} on."
+        }
+        if !language.wellSupported {
+            return "Supported, but accuracy is lower than for the most common languages. Speak clearly and a little slower."
+        }
+        return "Text is typed in \(language.englishName) and never translated."
+    }
+}

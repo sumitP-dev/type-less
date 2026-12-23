@@ -31,6 +31,8 @@
 - **Free to run.** Uses [Groq](https://console.groq.com/keys)'s free tier by default. No subscription, no account with us.
   Or run it **fully offline** on your own Mac.
 - **Works everywhere you type**: Notes, Mail, Slack, Chrome, VS Code, Messages.
+- **Speaks your language.** 60+ languages, including Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada,
+  Malayalam, Punjabi and Urdu, plus **Hinglish** typed in Roman letters.
 - **Writes like you meant it.** Removes "um"s, fixes punctuation, and spells names on your screen correctly.
 - **Edits, too.** Select text and say "make this friendlier" or "turn this into bullet points".
 - **Private by design.** No type-less server, no analytics. Keys live in your Keychain, recordings are deleted
@@ -62,6 +64,10 @@ Select text, hold Fn  → speak an instruction to rewrite the selection (Edit Mo
 ```
 
 - **Trigger key**: Fn, Right Option, Right Command or Right Control (Settings › Shortcut).
+- **Speaking language**: Auto-detect, or pick yours from the menu bar (Speaking Language ▸) or Settings.
+  Picking it is faster and more accurate. Text is written in the language's own script (Devanagari, Gurmukhi,
+  Tamil, Arabic…) and never translated; English words you mix in stay as you said them.
+  **Hinglish** (Hindi + English) is typed in Roman letters: *"Kal ki meeting 5 baje hai, please join karna."*
 - **Inky** appears at the bottom of the screen: listening while you talk, thinking while it transcribes,
   smiling when the text lands. Respects *Reduce motion*.
 - **Context-aware spelling**: a little text around your cursor helps spell names correctly. Never read from
@@ -145,6 +151,7 @@ Each stage of the pipeline is its own folder:
 | `Sources/Hotkey` | Watches the trigger key and decides hold / hands-free / cancel |
 | `Sources/Audio` | Records a 16 kHz mono WAV to a private temp folder, deleted after use |
 | `Sources/Providers` | Speech-to-text and cleanup calls, presets, retries, key test |
+| `Sources/Languages` | The speaking languages, their scripts, and the language rules for Whisper and cleanup |
 | `Sources/Context` | Reads the app, selection and text near the cursor; redaction rules |
 | `Sources/EditMode` | Rewrites selected text from a spoken instruction |
 | `Sources/Insertion` | Types through Accessibility, with clipboard paste (then restore) as the fallback |

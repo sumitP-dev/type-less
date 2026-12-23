@@ -20,7 +20,7 @@ struct AppSettings: Equatable {
     var cleanupModel: String = AppSettings.defaultCleanupModel
     /// When false, the raw transcript is inserted word for word.
     var cleanupEnabled: Bool = true
-    /// Optional ISO-639-1 language hint for transcription, e.g. "en". Empty = auto-detect.
+    /// The speaking language's code (see SpeechLanguage), e.g. "hi" or "hi-Latn" for Hinglish. Empty = auto-detect.
     var language: String = ""
     /// The key held to dictate.
     var trigger: ShortcutTrigger = .fn

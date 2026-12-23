@@ -6,6 +6,7 @@ struct CleanupService {
     let model: String
     var vocabulary: [String] = []
     var context: AppContext = .empty
+    var language: SpeechLanguage = .auto
 
     func clean(_ rawTranscript: String) async throws -> String {
         var request = client.request(path: "chat/completions")
@@ -13,7 +14,8 @@ struct CleanupService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(
             withJSONObject: CleanupService.requestBody(
-                model: model, rawTranscript: rawTranscript, vocabulary: vocabulary, context: context
+                model: model, rawTranscript: rawTranscript, vocabulary: vocabulary, context: context,
+                language: language
             )
         )
         let data = try await client.send(request)
@@ -22,13 +24,15 @@ struct CleanupService {
     }
 
     static func requestBody(
-        model: String, rawTranscript: String, vocabulary: [String] = [], context: AppContext = .empty
+        model: String, rawTranscript: String, vocabulary: [String] = [], context: AppContext = .empty,
+        language: SpeechLanguage = .auto
     ) -> [String: Any] {
         var body: [String: Any] = [
             "model": model,
             "temperature": 0,
             "messages": [
-                ["role": "system", "content": CleanupPrompt.system + VocabularyPrompt.cleanupInstructions(for: vocabulary)],
+                ["role": "system", "content": CleanupPrompt.system + language.cleanupInstructions
+                    + VocabularyPrompt.cleanupInstructions(for: vocabulary)],
                 ["role": "user", "content": ContextRules.promptSection(for: context)
                     + CleanupPrompt.user(rawTranscript: rawTranscript)]
             ]

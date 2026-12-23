@@ -139,6 +139,18 @@ struct WelcomeView: View {
         let succeeded = !practiceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(alignment: .leading, spacing: 14) {
             title("Try it", subtitle: "Click in the box, hold \(key), say a sentence, then let go.")
+            HStack(spacing: 10) {
+                Text("I'll speak").font(.tlSans(13, .medium)).foregroundStyle(TLColor.muted)
+                LanguagePicker(code: Binding(
+                    get: { settings.language },
+                    set: { code in
+                        var saved = AppSettings.load()
+                        saved.language = code
+                        saved.save()
+                        settings.language = code
+                    }
+                ))
+            }
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $practiceText)
                     .font(.tlSans(15))

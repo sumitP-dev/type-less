@@ -6,6 +6,8 @@ struct TranscriptionService {
     let model: String
     var language: String = ""
     var vocabulary: [String] = []
+    /// A short sample of the expected writing style (Hinglish), sent ahead of the vocabulary.
+    var styleSample: String?
 
     func transcribe(fileURL: URL) async throws -> String {
         let audio = try Data(contentsOf: fileURL)
@@ -16,7 +18,8 @@ struct TranscriptionService {
             fileName: fileURL.lastPathComponent,
             model: model,
             language: language,
-            vocabulary: vocabulary
+            vocabulary: vocabulary,
+            styleSample: styleSample
         )
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = form.body
@@ -25,7 +28,8 @@ struct TranscriptionService {
     }
 
     static func makeForm(
-        audio: Data, fileName: String, model: String, language: String, vocabulary: [String] = []
+        audio: Data, fileName: String, model: String, language: String, vocabulary: [String] = [],
+        styleSample: String? = nil
     ) -> MultipartForm {
         var form = MultipartForm()
         form.addFile("file", fileName: fileName, mimeType: mimeType(for: fileName), data: audio)
@@ -34,7 +38,8 @@ struct TranscriptionService {
         form.addField("temperature", "0")
         let lang = language.trimmingCharacters(in: .whitespacesAndNewlines)
         if !lang.isEmpty { form.addField("language", lang) }
-        if let prompt = VocabularyPrompt.whisperPrompt(for: vocabulary) { form.addField("prompt", prompt) }
+        let prompt = [styleSample, VocabularyPrompt.whisperPrompt(for: vocabulary)].compactMap { $0 }.joined(separator: " ")
+        if !prompt.isEmpty { form.addField("prompt", prompt) }
         form.finalize()
         return form
     }

@@ -12,6 +12,7 @@ final class MenuBarController: NSObject {
     private let updates: UpdateChecker
     private let updateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let updateSeparator = NSMenuItem.separator()
+    private let languageItem = NSMenuItem(title: "Speaking Language", action: nil, keyEquivalent: "")
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let hintLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let pasteLastItem = NSMenuItem(title: "Paste Last Dictation", action: nil, keyEquivalent: "")
@@ -63,7 +64,10 @@ final class MenuBarController: NSObject {
         updateHint()
         NotificationCenter.default.publisher(for: .typelessSettingsDidChange)
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.updateHint() }
+            .sink { [weak self] _ in
+                self?.updateHint()
+                self?.updateLanguageMenu()
+            }
             .store(in: &cancellables)
         menu.addItem(.separator())
 
@@ -71,6 +75,10 @@ final class MenuBarController: NSObject {
         pasteLastItem.action = #selector(pasteLast)
         pasteLastItem.isEnabled = false
         menu.addItem(pasteLastItem)
+
+        languageItem.submenu = makeLanguageMenu()
+        menu.addItem(languageItem)
+        updateLanguageMenu()
 
         let history = NSMenuItem(title: "History…", action: #selector(showHistory), keyEquivalent: "y")
         history.target = self
@@ -96,6 +104,37 @@ final class MenuBarController: NSObject {
         menu.addItem(quit)
 
         statusItem.menu = menu
+    }
+
+    private func makeLanguageMenu() -> NSMenu {
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        func add(_ language: SpeechLanguage) {
+            let item = NSMenuItem(title: language.displayName, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = language.code
+            submenu.addItem(item)
+        }
+        add(.auto)
+        add(.hinglish)
+        submenu.addItem(.separator())
+        SpeechLanguage.languages.forEach(add)
+        return submenu
+    }
+
+    private func updateLanguageMenu() {
+        let current = SpeechLanguage.resolve(AppSettings.load().language)
+        languageItem.title = "Speaking Language: \(current.isAuto ? "Auto" : current.englishName)"
+        for item in languageItem.submenu?.items ?? [] {
+            item.state = (item.representedObject as? String) == current.code ? .on : .off
+        }
+    }
+
+    @objc private func chooseLanguage(_ sender: NSMenuItem) {
+        guard let code = sender.representedObject as? String else { return }
+        var settings = AppSettings.load()
+        settings.language = code
+        settings.save() // posts typelessSettingsDidChange, which refreshes the checkmark
     }
 
     private func updateHint() {

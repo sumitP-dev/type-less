@@ -185,11 +185,13 @@ final class DictationPipeline: ObservableObject {
                     baseURLString: settings.effectiveTranscriptionBaseURL, apiKey: apiKey,
                     requiresKey: settings.provider.needsKey, timeout: settings.transcriptionTimeout
                 )
+                let language = SpeechLanguage.resolve(settings.language)
                 let raw = try await TranscriptionService(
                     client: transcriptionClient,
                     model: settings.transcriptionModel,
-                    language: settings.language,
-                    vocabulary: settings.vocabulary
+                    language: language.whisperCode ?? "",
+                    vocabulary: settings.vocabulary,
+                    styleSample: language.whisperStyleSample
                 ).transcribe(fileURL: recording.url)
                 guard !raw.isEmpty else {
                     showNotice("Didn't catch any words.")
@@ -212,7 +214,7 @@ final class DictationPipeline: ObservableObject {
                     do {
                         finalText = try await CleanupService(
                             client: llmClient, model: settings.cleanupModel,
-                            vocabulary: settings.vocabulary, context: context
+                            vocabulary: settings.vocabulary, context: context, language: language
                         ).clean(raw)
                     } catch {
                         // Cleanup is a nice-to-have: if it fails, still insert the raw words.

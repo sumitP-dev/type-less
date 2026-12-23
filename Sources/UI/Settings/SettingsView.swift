@@ -25,6 +25,7 @@ struct SettingsView: View {
                 howToCard
                 SettingsUI.section("Permissions") { permissions }
                 SettingsUI.section("Shortcut") { shortcut }
+                SettingsUI.section("Speaking language") { LanguagePicker(code: $settings.language) }
                 SettingsUI.section("Provider") { provider }
                 SettingsUI.section("Cleanup") { cleanup }
                 SettingsUI.section("Context & Edit Mode") { smarts }
@@ -42,6 +43,10 @@ struct SettingsView: View {
         .background(TLColor.paper)
         .foregroundStyle(TLColor.ink)
         .tint(TLColor.accent)
+        .onReceive(NotificationCenter.default.publisher(for: .typelessSettingsDidChange)) { _ in
+            // The language can also be changed from the menu bar; keep this window in step.
+            settings.language = AppSettings.load().language
+        }
         .onReceive(refresh) { _ in
             micStatus = PermissionsService.microphone
             axStatus = PermissionsService.accessibility
@@ -146,14 +151,8 @@ struct SettingsView: View {
                     TextField(settings.baseURL.isEmpty ? "https://…/v1" : settings.baseURL, text: $settings.transcriptionBaseURL)
                 }
             }
-            HStack(alignment: .top, spacing: 12) {
-                SettingsUI.field("Transcription model", hint: "Whisper model at your provider.") {
-                    TextField(preset.transcriptionModel, text: $settings.transcriptionModel)
-                }
-                SettingsUI.field("Language", hint: "e.g. en. Blank = auto.") {
-                    TextField("auto", text: $settings.language)
-                }
-                .frame(width: 130)
+            SettingsUI.field("Transcription model", hint: "Whisper model at your provider.") {
+                TextField(preset.transcriptionModel, text: $settings.transcriptionModel)
             }
         }
     }

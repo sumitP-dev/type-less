@@ -32,6 +32,7 @@ TEST_PRODUCTION_SOURCES := \
 	Sources/History/HistoryStore.swift \
 	Sources/Providers/ProviderPreset.swift \
 	Sources/Providers/KeyTester.swift \
+	Sources/Languages/SpeechLanguage.swift \
 	Sources/Updates/UpdateChecker.swift \
 	Sources/Hotkey/DictationShortcutStateMachine.swift \
 	Sources/Hotkey/ShortcutTrigger.swift \

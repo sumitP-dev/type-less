@@ -41,6 +41,7 @@ enum TestMain {
         UpdateCheckTests.run()
         KeyTesterTests.run()
         Phase4SettingsTests.run()
+        LanguageTests.run()
 
         print("\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)
