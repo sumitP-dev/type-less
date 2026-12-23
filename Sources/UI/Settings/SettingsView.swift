@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SettingsView: View {
     let openHistory: () -> Void
+    let openWelcome: () -> Void
 
     @State private var settings = AppSettings.load()
     /// Keys typed per provider this session, so switching presets back and forth keeps what you entered.
@@ -11,6 +12,8 @@ struct SettingsView: View {
     @State private var micStatus = PermissionsService.microphone
     @State private var axStatus = PermissionsService.accessibility
     @State private var savedNote: String?
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var loginError: String?
     @State private var vocabularyText: String = AppSettings.load().vocabulary.joined(separator: "\n")
 
     private let refresh = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
@@ -28,6 +31,7 @@ struct SettingsView: View {
                 SettingsUI.section("Vocabulary") { vocabulary }
                 SettingsUI.section("Typing") { typing }
                 SettingsUI.section("History") { history }
+                SettingsUI.section("General") { general }
                 footer
             }
             .padding(.horizontal, 32)
@@ -131,6 +135,7 @@ struct SettingsView: View {
             }
             .disabled(preset == .local)
             .opacity(preset == .local ? 0.5 : 1)
+            KeyTestButton(baseURL: settings.baseURL, apiKey: key(for: preset), requiresKey: preset.needsKey)
 
             SettingsUI.field(showsTranscriptionURL ? "Cleanup server (API base URL)" : "API base URL",
                              hint: "Any OpenAI-compatible server: Groq, OpenAI, Ollama, LM Studio.") {
@@ -214,6 +219,38 @@ struct SettingsView: View {
             )
             SettingsUI.outlineButton("Open History", action: openHistory)
         }
+    }
+
+    private var general: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsUI.toggle(
+                "Open at login",
+                detail: "Start type-less when you log in. Takes effect right away.",
+                isOn: Binding(
+                    get: { launchAtLogin },
+                    set: { enabled in
+                        loginError = LaunchAtLogin.set(enabled)
+                        launchAtLogin = LaunchAtLogin.isEnabled
+                    }
+                )
+            )
+            if let loginError {
+                Text(loginError).font(.tlSans(12)).foregroundStyle(TLColor.plum)
+            }
+            SettingsUI.toggle(
+                "Check for updates",
+                detail: "Once a day, ask GitHub if a newer version exists. Nothing about you is sent.",
+                isOn: $settings.checkForUpdates
+            )
+            HStack(spacing: 12) {
+                Text("Version \(appVersion)").font(.tlSans(12)).foregroundStyle(TLColor.muted)
+                SettingsUI.outlineButton("Welcome Guide", action: openWelcome)
+            }
+        }
+    }
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
     private var footer: some View {

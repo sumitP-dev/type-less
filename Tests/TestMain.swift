@@ -37,6 +37,10 @@ enum TestMain {
         ContextRulesTests.run()
         EditModeTests.run()
         HistoryTests.run()
+        VersionTests.run()
+        UpdateCheckTests.run()
+        KeyTesterTests.run()
+        Phase4SettingsTests.run()
 
         print("\(passes) passed, \(failures) failed")
         exit(failures == 0 ? 0 : 1)

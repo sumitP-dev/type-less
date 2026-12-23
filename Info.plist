@@ -6,6 +6,8 @@
 	<string>type-less</string>
 	<key>CFBundleExecutable</key>
 	<string>type-less</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>app.typeless</string>
 	<key>CFBundleName</key>
@@ -16,13 +18,17 @@
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>type-less records your voice while you hold Fn so it can turn it into text.</string>
 	<key>NSAccessibilityUsageDescription</key>
 	<string>type-less watches the Fn key and pastes your dictated text into the app you are using.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 sumitP-dev. Free and open source (MIT).</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>type-less records your voice while you hold Fn so it can turn it into text.</string>
 </dict>
 </plist>

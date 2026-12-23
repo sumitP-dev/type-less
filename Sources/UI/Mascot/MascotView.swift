@@ -16,9 +16,11 @@ struct MascotView: View {
     /// Current voice level, 0…1. Drives the mouth, the stretch and the sound waves.
     let level: Double
     var size: CGFloat = 64
+    /// False draws a still Inky (for the app icon and static places).
+    var animated = true
 
     private var reduceMotion: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        !animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     var body: some View {

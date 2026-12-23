@@ -1,0 +1,37 @@
+# Builds and tests every push and pull request. Free for public repositories.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: this workflow can only read the code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      # Pinned to an exact commit (v4.4.0) so a changed tag can't alter what runs here.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: swiftc --version && xcrun --show-sdk-version
+
+      - name: Type-check, tests, plist checks and secret scan
+        run: make check
+
+      - name: Universal build (Apple Silicon + Intel)
+        run: make dmg ARCH=universal CODESIGN_IDENTITY=-
+
+      - name: Confirm both architectures
+        run: lipo -info build/type-less.app/Contents/MacOS/type-less

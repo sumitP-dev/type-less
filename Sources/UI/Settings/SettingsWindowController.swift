@@ -5,15 +5,17 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController {
     private let openHistory: () -> Void
+    private let openWelcome: () -> Void
     private var window: NSWindow?
 
-    init(openHistory: @escaping () -> Void) {
+    init(openHistory: @escaping () -> Void, openWelcome: @escaping () -> Void) {
         self.openHistory = openHistory
+        self.openWelcome = openWelcome
     }
 
     func show() {
         if window == nil {
-            let hosting = NSHostingController(rootView: SettingsView(openHistory: openHistory))
+            let hosting = NSHostingController(rootView: SettingsView(openHistory: openHistory, openWelcome: openWelcome))
             let window = NSWindow(contentViewController: hosting)
             window.title = "type-less"
             window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]

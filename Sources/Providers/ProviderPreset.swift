@@ -79,6 +79,15 @@ enum ProviderPreset: String, CaseIterable, Identifiable {
     /// Keychain account holding this preset's key.
     var keyAccount: String { rawValue }
 
+    /// Where to create a key, for the "Get a key" button. Only well-known https pages.
+    var keyPageURL: URL? {
+        switch self {
+        case .groq: return URL(string: "https://console.groq.com/keys")
+        case .openai: return URL(string: "https://platform.openai.com/api-keys")
+        case .local, .custom: return nil
+        }
+    }
+
     /// Best guess for settings saved before presets existed.
     static func detect(baseURL: String) -> ProviderPreset {
         let host = URL(string: baseURL.trimmingCharacters(in: .whitespacesAndNewlines))?.host?.lowercased() ?? ""

@@ -34,6 +34,10 @@ struct AppSettings: Equatable {
     var editModeEnabled: Bool = true
     /// Keep a private list of past dictations on this Mac.
     var keepHistory: Bool = true
+    /// Once a day, ask GitHub whether a newer version exists (no personal data is sent).
+    var checkForUpdates: Bool = true
+    /// The welcome guide has been finished (or skipped).
+    var hasCompletedOnboarding: Bool = false
     /// Network timeouts. Not shown in the UI; change with `defaults write app.typeless …`.
     var transcriptionTimeout: TimeInterval = AppSettings.defaultTimeout
     var cleanupTimeout: TimeInterval = AppSettings.defaultTimeout
@@ -45,6 +49,8 @@ struct AppSettings: Equatable {
         static let useContext = "useContext"
         static let editModeEnabled = "editModeEnabled"
         static let keepHistory = "keepHistory"
+        static let checkForUpdates = "checkForUpdates"
+        static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let transcriptionModel = "transcriptionModel"
         static let cleanupModel = "cleanupModel"
         static let cleanupEnabled = "cleanupEnabled"
@@ -74,6 +80,8 @@ struct AppSettings: Equatable {
         settings.useContext = bool(defaults, Key.useContext, default: true)
         settings.editModeEnabled = bool(defaults, Key.editModeEnabled, default: true)
         settings.keepHistory = bool(defaults, Key.keepHistory, default: true)
+        settings.checkForUpdates = bool(defaults, Key.checkForUpdates, default: true)
+        settings.hasCompletedOnboarding = bool(defaults, Key.hasCompletedOnboarding, default: false)
         if let raw = defaults.string(forKey: Key.trigger), let trigger = ShortcutTrigger(rawValue: raw) {
             settings.trigger = trigger
         }
@@ -100,6 +108,8 @@ struct AppSettings: Equatable {
         defaults.set(useContext, forKey: Key.useContext)
         defaults.set(editModeEnabled, forKey: Key.editModeEnabled)
         defaults.set(keepHistory, forKey: Key.keepHistory)
+        defaults.set(checkForUpdates, forKey: Key.checkForUpdates)
+        defaults.set(hasCompletedOnboarding, forKey: Key.hasCompletedOnboarding)
         // Timeouts are only written by `defaults write`; leave them untouched here.
         NotificationCenter.default.post(name: .typelessSettingsDidChange, object: nil)
     }

@@ -50,6 +50,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: SettingsWindowController?
     private let historyStore = HistoryStore()
     private lazy var historyWindow = HistoryWindowController(store: historyStore)
+    private lazy var welcomeWindow = WelcomeWindowController(onFinish: { [weak self] in
+        self?.startShortcutMonitorWhenAllowed()
+    })
+    private let updates = UpdateChecker()
     private var monitorRetryTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -60,8 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menuBar = MenuBarController(
             pipeline: pipeline,
+            updates: updates,
             openSettings: { [weak self] in self?.showSettings() },
-            openHistory: { [weak self] in self?.historyWindow.show() }
+            openHistory: { [weak self] in self?.historyWindow.show() },
+            openWelcome: { [weak self] in self?.welcomeWindow.show() }
         )
         overlay = RecordingOverlayController(pipeline: pipeline)
         pipeline.onNeedsSetup = { [weak self] in self?.showSettings() }
@@ -75,12 +81,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsObserver = NotificationCenter.default.addObserver(
             forName: .typelessSettingsDidChange, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.shortcutMonitor.configure(trigger: AppSettings.load().trigger) }
+            MainActor.assumeIsolated {
+                self?.shortcutMonitor.configure(trigger: AppSettings.load().trigger)
+                self?.updates.start()
+            }
         }
         startShortcutMonitorWhenAllowed()
+        updates.start()
 
         let missingKey = settings.provider.needsKey && KeychainStore.read(account: settings.provider.keyAccount) == nil
-        if missingKey || !PermissionsService.allGranted {
+        let ready = !missingKey && PermissionsService.allGranted
+        if !settings.hasCompletedOnboarding && ready {
+            // Set up before the welcome guide existed: don't make them do it again.
+            var updated = settings
+            updated.hasCompletedOnboarding = true
+            updated.save()
+        } else if !settings.hasCompletedOnboarding {
+            welcomeWindow.show()
+        } else if !ready {
             showSettings()
         }
     }
@@ -97,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The keyboard tap needs Accessibility. Until it is granted, keep retrying quietly.
     private func startShortcutMonitorWhenAllowed() {
+        if monitorRetryTimer?.isValid == true { return }
         if tryStartShortcutMonitor() { return }
         monitorRetryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
@@ -106,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func tryStartShortcutMonitor() -> Bool {
+        if shortcutMonitor.isRunning { return true }
         guard PermissionsService.accessibility == .granted else { return false }
         do {
             try shortcutMonitor.start()
@@ -117,7 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings() {
         if settingsWindow == nil {
-            settingsWindow = SettingsWindowController(openHistory: { [weak self] in self?.historyWindow.show() })
+            settingsWindow = SettingsWindowController(
+                openHistory: { [weak self] in self?.historyWindow.show() },
+                openWelcome: { [weak self] in self?.welcomeWindow.show() }
+            )
         }
         settingsWindow?.show()
     }

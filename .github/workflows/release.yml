@@ -1,0 +1,71 @@
+# Publishes a free download when a version tag is pushed:
+#   echo 1.1.0 > VERSION && git commit -am "Release 1.1.0" && git tag v1.1.0 && git push origin main v1.1.0
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 30
+    # Only this job may create the GitHub Release.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Tag must match the VERSION file
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          expected="v$(cat VERSION)"
+          if [ "$TAG" != "$expected" ]; then
+            echo "Tag $TAG doesn't match VERSION ($expected). Update VERSION first."
+            exit 1
+          fi
+
+      - name: Type-check, tests, plist checks and secret scan
+        run: make check
+
+      - name: Build the universal DMG
+        run: make release
+
+      - name: Verify the app
+        run: |
+          lipo -info build/type-less.app/Contents/MacOS/type-less
+          codesign --verify --deep --strict build/type-less.app
+          hdiutil verify "build/type-less-$(cat VERSION).dmg"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(cat VERSION)"
+          cat > notes.md <<NOTES
+          ## Install
+
+          1. Download **type-less-${version}.dmg** below, open it, and drag **type-less** into **Applications**.
+          2. The first time, macOS says it can't verify the developer (type-less is free, so it isn't
+             registered with Apple's paid programme). Open **System Settings › Privacy & Security**, scroll
+             down and click **Open Anyway** next to type-less. You only do this once.
+          3. Follow the welcome guide. You'll need a free key from [Groq](https://console.groq.com/keys).
+
+          Works on Apple Silicon and Intel Macs running macOS 13 or later.
+
+          **Checksum (SHA-256):** \`$(cut -d' ' -f1 "build/type-less-${version}.dmg.sha256")\`
+          NOTES
+          gh release create "$TAG" \
+            "build/type-less-${version}.dmg" \
+            "build/type-less-${version}.dmg.sha256" \
+            --title "type-less ${version}" \
+            --notes-file notes.md \
+            --verify-tag

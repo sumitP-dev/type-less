@@ -1,69 +1,86 @@
-# type-less
+<p align="center">
+  <img src="Resources/AppIcon.png" width="128" alt="type-less icon: Inky, an ink drop listening">
+</p>
 
-Voice dictation for your Mac. Hold `Fn`, talk, let go, and clean text lands in whatever app you're in.
+<h1 align="center">type-less</h1>
 
-A native menu-bar app in Swift, built with `swiftc` and `make` (no Xcode project). Phases 1–3 are done:
-the core loop; hands-free mode, Inky the mascot, direct typing, vocabulary and retries; and context-aware
-spelling, Edit Mode, provider presets and a private history.
+<p align="center">
+  <b>Talk instead of type.</b> Hold <code>Fn</code>, speak, let go, and clean, punctuated text appears in whatever app you're using.<br>
+  Free, open source, private, and native to macOS.
+</p>
 
-## Setup
+<p align="center">
+  <a href="https://github.com/sumitP-dev/type-less/releases/latest"><b>Download for Mac</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#use">Use</a> ·
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="SECURITY.md">Privacy &amp; security</a>
+</p>
 
-1. **Build and run**
-   ```bash
-   make dev-identity   # once: a local signing identity so macOS remembers permissions (asks for your password)
-   make run
-   ```
-   Skipping `make dev-identity` still works, but macOS will ask for Accessibility again after every rebuild.
+<p align="center">
+  <a href="https://github.com/sumitP-dev/type-less/actions/workflows/ci.yml"><img src="https://github.com/sumitP-dev/type-less/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-2A2825" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-034F46" alt="Universal">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5E224A" alt="MIT license"></a>
+</p>
 
-2. **Paste an API key.** The Settings window opens on first launch. Get a free key at
-   [console.groq.com/keys](https://console.groq.com/keys), paste it in and click **Save**. It's stored in your Keychain.
+---
 
-3. **Allow permissions** from the same window:
-   - **Microphone**: to record while you hold `Fn`.
-   - **Accessibility**: to notice the `Fn` key and paste the text.
+## Why type-less
 
-4. **Recommended:** System Settings › Keyboard › "Press 🌐 key to" → **Do Nothing**, so the emoji picker doesn't open.
+- **Free to run.** Uses [Groq](https://console.groq.com/keys)'s free tier by default. No subscription, no account with us.
+  Or run it **fully offline** on your own Mac.
+- **Works everywhere you type**: Notes, Mail, Slack, Chrome, VS Code, Messages.
+- **Writes like you meant it.** Removes "um"s, fixes punctuation, and spells names on your screen correctly.
+- **Edits, too.** Select text and say "make this friendlier" or "turn this into bullet points".
+- **Private by design.** No type-less server, no analytics. Keys live in your Keychain, recordings are deleted
+  immediately, and history never leaves your Mac.
+- **Meet Inky**, the little ink drop who listens while you talk.
+
+## Install
+
+1. Download **type-less-x.y.z.dmg** from the [latest release](https://github.com/sumitP-dev/type-less/releases/latest),
+   open it, and drag **type-less** into **Applications**.
+2. Open type-less. The first time, macOS says it can't verify the developer, because type-less is free and
+   isn't registered with Apple's paid developer programme. Open **System Settings › Privacy & Security**,
+   scroll down and click **Open Anyway**. You only do this once.
+3. The **welcome guide** walks you through two permissions, a free Groq key (with a **Test key** button) and
+   a practice run.
+4. Recommended: **System Settings › Keyboard › "Press 🌐 key to" → Do Nothing**, so the emoji picker stays closed.
+
+Works on Apple Silicon and Intel Macs, macOS 13 Ventura or later. Each release lists a SHA-256 checksum you can
+check with `shasum -a 256 type-less-x.y.z.dmg`.
 
 ## Use
 
 ```text
-Hold Fn              → talk, let go, it's typed
-⌘ + Fn               → hands-free: talk as long as you like, tap Fn to stop
+Hold Fn               → talk, let go, it's typed
+⌘ + Fn                → hands-free: talk as long as you like, tap Fn to stop
 Hold Fn, then press ⌘ → switch to hands-free without stopping
-Esc                  → cancel the current recording
+Esc                   → cancel
+Select text, hold Fn  → speak an instruction to rewrite the selection (Edit Mode)
 ```
 
-- Pick a different trigger key in Settings: Fn, Right Option, Right Command or Right Control.
-- **Inky**, a small ink-drop mascot, pops up at the lower centre of the screen as soon as you press the shortcut.
-  It listens (mouth and sound waves follow your voice), thinks while transcribing, smiles when the text lands,
-  and looks worried on errors. A small pill under it shows the timer, progress and messages.
-  Respects System Settings › Accessibility › Reduce motion.
-- Holds under 0.3 s are ignored, as are Fn+key combinations (Fn+Arrow, Fn+F-keys).
-- Hands-free recordings stop by themselves after 10 minutes.
-- **Custom vocabulary**: names and jargon to spell exactly. They're sent to Whisper as a hint and to the cleanup step.
-- **Type directly into text fields** (on by default): native apps get the text through Accessibility and your
-  clipboard is left alone. Browsers and Electron apps (Chrome, Slack, VS Code) use paste. If type-less can't
-  confirm the text landed, it doesn't paste a second copy; use **Paste Last Dictation** from the menu instead.
-- If cleanup fails, your exact words are typed and a short notice explains why.
-- Turn off **Clean up my words** in Settings for word-for-word text.
-- Works with any OpenAI-compatible provider: set the base URL and model names in Settings
-  (Groq by default; OpenAI, Ollama and LM Studio also work).
+- **Trigger key**: Fn, Right Option, Right Command or Right Control (Settings › Shortcut).
+- **Inky** appears at the bottom of the screen: listening while you talk, thinking while it transcribes,
+  smiling when the text lands. Respects *Reduce motion*.
+- **Context-aware spelling**: a little text around your cursor helps spell names correctly. Never read from
+  password fields or password managers, and anything that looks like a key or token is replaced with `[redacted]`.
+- **Custom vocabulary**: names and jargon to always spell exactly.
+- **History** (menu bar › History…, ⌘Y): searchable, stored only on your Mac. Turn it off or clear it any time.
+- **Paste Last Dictation** from the menu if text ever lands in the wrong place.
+- **Open at login** and **update checks** in Settings › General.
 
-### Phase 3: smarter dictation
+## Providers
 
-- **Context-aware spelling**: a little of the text around your cursor is sent with the cleanup request, so names
-  and terms on screen come out right. Never read in password fields or password managers (1Password, Bitwarden,
-  Keychain Access…), and anything that looks like an API key, token or private key is replaced with `[redacted]`.
-  Chrome and Electron apps (Slack, VS Code, Notion) are asked to turn on their accessibility tree so their text can be read.
-- **Edit Mode**: select text, hold `Fn`, say what to change ("make this friendlier", "translate to Hindi",
-  "turn into bullets"). The pill shows *Editing selection* and the selection is rewritten in place.
-- **Provider presets**: Groq (free), OpenAI, Local, Custom. Each keeps its own key in the Keychain.
-- **History**: menu bar › History… (⌘Y). Stored in `~/Library/Application Support/type-less/history.json`,
-  readable only by you, never uploaded. Turn it off or clear it any time.
+| Preset | Cost | What you need |
+|---|---|---|
+| **Groq** (default) | Free tier | A key from [console.groq.com/keys](https://console.groq.com/keys) |
+| **OpenAI** | Paid | A key with credit from [platform.openai.com](https://platform.openai.com/api-keys) |
+| **Local** | Free, offline | Ollama + a Whisper server on your Mac (below) |
+| **Custom** | Up to you | Any OpenAI-compatible server (LM Studio, etc.) |
 
-### Running fully local (free, offline)
-
-The **Local** preset expects two servers on your Mac:
+### Fully local and offline
 
 ```bash
 # Cleanup and Edit Mode: Ollama (https://ollama.com)
@@ -74,61 +91,79 @@ ollama serve                      # http://localhost:11434/v1
 whisper-server -m models/ggml-base.en.bin --port 8080 --inference-path /v1/audio/transcriptions
 ```
 
-Local servers get at least 90 seconds before timing out. Nothing leaves your Mac.
-
-### Timeouts and retries
-
-Each request waits up to 20 seconds. Rate limits (429), server errors (5xx) and dropped connections are
-retried once. Local models can be slow, so you can raise the timeouts:
+Then choose **Local** in Settings. Nothing leaves your Mac. Local servers get at least 90 seconds per request; to
+allow more for slow models:
 
 ```bash
 defaults write app.typeless transcription_timeout_seconds -float 120
 defaults write app.typeless cleanup_timeout_seconds -float 120
 ```
 
-## How it's organised
+## Privacy
+
+There's no type-less server. Audio and text go only to the provider you pick. Recordings are deleted right after
+transcription, keys are stored in the macOS Keychain, and there's no analytics or crash reporting. The only other
+network request is an optional once-a-day check of GitHub for a newer version. More in [SECURITY.md](SECURITY.md).
+
+## Build from source
+
+Needs macOS 13+ and the Xcode command-line tools (`xcode-select --install`). No other dependencies.
+
+```bash
+git clone https://github.com/sumitP-dev/type-less.git && cd type-less
+make dev-identity   # optional, once: macOS then keeps permissions across rebuilds
+make run            # build and launch
+```
+
+| Command | What it does |
+|---|---|
+| `make check` | Type-check (warnings are errors), 220+ tests, plist and workflow checks, secret scan |
+| `make run` | Build and launch |
+| `make dmg` | Make a drag-to-Applications installer (`ARCH=universal` for Apple Silicon + Intel) |
+| `make icon` | Re-render the app icon from Inky's drawing code |
+| `make hooks` | Run the secret scan before every commit |
+
+### Releasing
+
+Releases are built and published by GitHub Actions, for free:
+
+```bash
+echo 1.1.0 > VERSION
+git commit -am "Release 1.1.0" && git tag v1.1.0
+git push origin main v1.1.0
+```
+
+The workflow checks that the tag matches `VERSION`, runs every check, builds the universal DMG, and attaches it
+with its checksum to a new GitHub Release. Installed copies see the update within a day.
+
+### How it's organised
 
 Each stage of the pipeline is its own folder:
 
 | Folder | Job |
 |---|---|
-| `Sources/Hotkey` | Watches the trigger key (`ShortcutMonitor`) and decides hold/toggle/cancel (`DictationShortcutStateMachine`) |
-| `Sources/Audio` | Records the mic to a 16 kHz mono WAV in a private temp folder, deleted after use |
-| `Sources/Providers` | Whisper and cleanup calls, provider presets, retries, vocabulary prompts |
-| `Sources/Context` | Reads the app name, selection and text around the cursor; redaction rules |
+| `Sources/Hotkey` | Watches the trigger key and decides hold / hands-free / cancel |
+| `Sources/Audio` | Records a 16 kHz mono WAV to a private temp folder, deleted after use |
+| `Sources/Providers` | Speech-to-text and cleanup calls, presets, retries, key test |
+| `Sources/Context` | Reads the app, selection and text near the cursor; redaction rules |
 | `Sources/EditMode` | Rewrites selected text from a spoken instruction |
-| `Sources/History` | The private on-device history store |
-| `Sources/Insertion` | Direct typing through Accessibility, with clipboard → Cmd+V → restore as the fallback |
-| `Sources/Storage` | Settings (UserDefaults) and the API key (Keychain) |
-| `Sources/Permissions` | Microphone and Accessibility checks |
-| `Sources/UI` | Menu bar, Inky and the status pill, Settings (`Settings/`), History window (`History/`), theme |
-| `Sources/App` | App startup and `DictationPipeline`, which connects the stages |
+| `Sources/Insertion` | Types through Accessibility, with clipboard paste (then restore) as the fallback |
+| `Sources/History` | The private on-device history |
+| `Sources/Storage` | Settings (UserDefaults) and keys (Keychain) |
+| `Sources/Permissions` | Microphone and Accessibility |
+| `Sources/Updates` | The once-a-day GitHub release check |
+| `Sources/UI` | Menu bar, Inky, status pill, welcome guide, Settings, History, theme |
+| `Sources/App` | Startup, login item, and `DictationPipeline`, which connects the stages |
 
-## Develop
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```bash
-make check   # type-check with warnings as errors, run tests, validate plists
-make         # build build/type-less.app
-make run     # build and launch
-```
+## Design & credits
 
-Tests use synthetic data only and never call a live provider.
+The look follows [Notype](https://github.com/nishant-Tiwari24/notype) (MIT): EB Garamond headings, Figtree
+interface text and Special Elite typewriter titles, on cream paper (`#ECE7DC`) with warm ink (`#2A2825`) and a deep
+green accent (`#034F46`). Fonts are under the SIL Open Font License and Apache 2.0; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Inky and the type-less name are original.
 
-## Privacy
+## License
 
-There is no type-less server. Audio and text go only to the provider you configure. Recordings are
-deleted as soon as they're processed; the last dictation is kept in memory only. Nothing is logged.
-
-## Security
-
-- API keys live only in the macOS Keychain (one entry per provider), never in files or settings.
-- `make check` runs `scripts/check-secrets.sh`, which fails on anything that looks like a key, token,
-  private key or certificate, and on `.env`, recordings or history files.
-- Run `make hooks` once after cloning to run the same scan before every commit.
-- Report security issues privately to the maintainer rather than in a public issue.
-
-## Design
-
-Typography and colors match [Notype](https://github.com/nishant-Tiwari24/notype): EB Garamond headings,
-Figtree interface text, Special Elite and Courier New for the typewriter touches, on cream paper
-(`#ECE7DC`) with warm ink (`#2A2825`) and a deep green accent (`#034F46`). See `THIRD_PARTY_NOTICES.md`.
+[MIT](LICENSE): free to use, change and share.

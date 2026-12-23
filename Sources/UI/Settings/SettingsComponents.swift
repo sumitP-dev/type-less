@@ -93,3 +93,41 @@ enum SettingsUI {
         .background(RoundedRectangle(cornerRadius: 10).fill(status == .granted ? TLColor.card : TLColor.cardActive))
     }
 }
+
+/// "Test key": checks the key against the provider (a free model-list request) and shows the result.
+/// The key itself is never displayed or logged.
+struct KeyTestButton: View {
+    let baseURL: String
+    let apiKey: String
+    let requiresKey: Bool
+
+    @State private var testing = false
+    @State private var result: KeyTester.Result?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SettingsUI.outlineButton(testing ? "Testing…" : "Test key") { run() }
+                .disabled(testing || (requiresKey && apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+            if let result {
+                Label(result.message, systemImage: result.isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.tlSans(12))
+                    .foregroundStyle(result.isSuccess ? TLColor.accent : TLColor.plum)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: apiKey) { _ in result = nil }
+        .onChange(of: baseURL) { _ in result = nil }
+    }
+
+    private func run() {
+        testing = true
+        result = nil
+        Task {
+            let outcome = await KeyTester.test(baseURL: baseURL, apiKey: apiKey, requiresKey: requiresKey)
+            await MainActor.run {
+                result = outcome
+                testing = false
+            }
+        }
+    }
+}
