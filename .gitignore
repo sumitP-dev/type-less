@@ -1,0 +1,26 @@
+# Build output
+build/
+
+# macOS
+.DS_Store
+
+# Secrets: never commit keys, tokens or certificates
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.mobileprovision
+
+# Private user data (lives outside the repo, ignored here as a safety net)
+history.json
+*.wav
+
+# Editor / local tool state
+.vscode/
+.idea/
+*.xcuserstate
+xcuserdata/
+.claude/settings.local.json
