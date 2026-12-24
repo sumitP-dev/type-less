@@ -42,6 +42,8 @@ final class DictationPipeline: ObservableObject {
     @Published private(set) var notice: String?
     /// True when this dictation will rewrite the selected text (Edit Mode).
     @Published private(set) var isEditing = false
+    /// Words recognised so far while you speak (on-device engine only), for the live preview.
+    @Published private(set) var liveText = ""
 
     /// Where finished dictations are saved, when history is on.
     var history: HistoryStore?
@@ -62,6 +64,9 @@ final class DictationPipeline: ObservableObject {
     private var noticeResetWork: DispatchWorkItem?
     private var contextTask: Task<AppContext, Never>?
     private var recordingSettings: AppSettings?
+    /// The on-device transcription running alongside the recording, if this dictation uses one.
+    private var liveSession: Task<LiveTranscriptionSession, Error>?
+    private var speechPlan: SpeechPlan = .provider
 
     /// Recordings shorter than this are dropped without calling the provider.
     private let minimumRecordingDuration: TimeInterval = 0.3
@@ -99,7 +104,16 @@ final class DictationPipeline: ObservableObject {
             return
         }
         let settings = AppSettings.load()
-        if settings.provider.needsKey && KeychainStore.read(account: settings.provider.keyAccount) == nil {
+        let plan = EngineRouting.speechPlan(
+            language: SpeechLanguage.resolve(settings.language), choice: settings.speechEngine,
+            capabilities: OnDeviceSupport.shared.capabilities, systemLocale: Locale.current.identifier
+        )
+        if case .unavailable(let message) = plan {
+            onRecordingEndedByApp?()
+            show(error: message)
+            return
+        }
+        if plan == .provider && !DictationPipeline.hasProvider(settings) {
             onRecordingEndedByApp?()
             show(error: ProviderError.missingAPIKey.localizedDescription)
             onNeedsSetup?()
@@ -111,6 +125,16 @@ final class DictationPipeline: ObservableObject {
             onRecordingEndedByApp?()
             show(error: error.localizedDescription)
             return
+        }
+        speechPlan = plan
+        liveText = ""
+        if case .onDevice(let locale, let model) = plan {
+            liveSession = Task { [weak self] in
+                try await OnDeviceSupport.startSession(
+                    locale: locale, model: model, vocabulary: settings.vocabulary,
+                    onText: { text in Task { @MainActor in self?.liveText = text } }
+                )
+            }
         }
         noticeResetWork?.cancel()
         notice = nil
@@ -137,9 +161,23 @@ final class DictationPipeline: ObservableObject {
         }
     }
 
+    /// The provider (Groq by default) can be used: it has a key, or needs none.
+    static func hasProvider(_ settings: AppSettings) -> Bool {
+        !settings.provider.needsKey || KeychainStore.read(account: settings.provider.keyAccount) != nil
+    }
+
+    private func cancelLiveSession() {
+        if let session = liveSession {
+            Task { try? await session.value.cancel() }
+        }
+        liveSession = nil
+        liveText = ""
+    }
+
     private func cancelRecording() {
         guard recorder.isRecording else { return }
         stopMetering()
+        cancelLiveSession()
         recorder.cancel()
         contextTask = nil
         isEditing = false
@@ -153,10 +191,12 @@ final class DictationPipeline: ObservableObject {
         do {
             recording = try recorder.stop()
         } catch {
+            cancelLiveSession()
             setPhase(.idle)
             return
         }
         guard recording.duration >= minimumRecordingDuration else {
+            cancelLiveSession()
             AudioRecorder.discard(recording.url)
             contextTask = nil
             setPhase(.idle)
@@ -167,60 +207,47 @@ final class DictationPipeline: ObservableObject {
         let settings = recordingSettings ?? AppSettings.load()
         let apiKey = KeychainStore.read(account: settings.provider.keyAccount) ?? ""
         let pendingContext = contextTask
+        let session = liveSession
+        let plan = speechPlan
         contextTask = nil
+        liveSession = nil
 
         Task { @MainActor in
             defer {
                 AudioRecorder.discard(recording.url)
                 isProcessing = false
                 isEditing = false
+                liveText = ""
             }
             do {
                 setPhase(.transcribing)
                 let context = await pendingContext?.value ?? .empty
                 let editing = EditService.shouldEdit(selectedText: context.selectedText, enabled: settings.editModeEnabled)
                 isEditing = editing
-
-                let transcriptionClient = try APIClient(
-                    baseURLString: settings.effectiveTranscriptionBaseURL, apiKey: apiKey,
-                    requiresKey: settings.provider.needsKey, timeout: settings.transcriptionTimeout
-                )
                 let language = SpeechLanguage.resolve(settings.language)
-                let raw = try await TranscriptionService(
-                    client: transcriptionClient,
-                    model: settings.transcriptionModel,
-                    language: language.whisperCode ?? "",
-                    vocabulary: settings.vocabulary,
-                    styleSample: language.whisperStyleSample
-                ).transcribe(fileURL: recording.url)
+                let jobs = ProviderJobs(settings: settings, apiKey: apiKey, language: language)
+
+                let raw = try await transcribe(
+                    session: session, plan: plan, settings: settings, jobs: jobs, audio: recording.url)
                 guard !raw.isEmpty else {
                     showNotice("Didn't catch any words.")
                     return
                 }
 
-                let llmClient = try APIClient(
-                    baseURLString: settings.baseURL, apiKey: apiKey,
-                    requiresKey: settings.provider.needsKey, timeout: settings.cleanupTimeout
+                let cleanup = EngineRouting.cleanupPlan(
+                    language: language, choice: settings.cleanupEngine,
+                    capabilities: OnDeviceSupport.shared.capabilities,
+                    systemLocale: Locale.current.identifier, hasProvider: DictationPipeline.hasProvider(settings)
                 )
                 let finalText: String
                 if editing {
                     setPhase(.cleaningUp)
-                    finalText = try await EditService(
-                        client: llmClient, model: settings.cleanupModel,
-                        vocabulary: settings.vocabulary, context: settings.useContext ? context : .empty
-                    ).rewrite(selection: context.selectedText, instruction: raw)
-                } else if settings.cleanupEnabled {
+                    finalText = try await rewrite(
+                        selection: context.selectedText, instruction: raw, plan: cleanup, settings: settings,
+                        jobs: jobs, context: settings.useContext ? context : .empty)
+                } else if settings.cleanupEnabled && cleanup != .none {
                     setPhase(.cleaningUp)
-                    do {
-                        finalText = try await CleanupService(
-                            client: llmClient, model: settings.cleanupModel,
-                            vocabulary: settings.vocabulary, context: context, language: language
-                        ).clean(raw)
-                    } catch {
-                        // Cleanup is a nice-to-have: if it fails, still insert the raw words.
-                        finalText = raw
-                        notice = "Cleanup failed, so your exact words were used."
-                    }
+                    finalText = await clean(raw, plan: cleanup, settings: settings, jobs: jobs, context: context)
                 } else {
                     finalText = raw
                 }
@@ -245,6 +272,114 @@ final class DictationPipeline: ObservableObject {
             } catch {
                 show(error: error.localizedDescription)
             }
+        }
+    }
+
+    // MARK: - Engines
+
+    /// Provider calls for one dictation (Groq by default).
+    private struct ProviderJobs {
+        let settings: AppSettings
+        let apiKey: String
+        let language: SpeechLanguage
+
+        func transcribe(_ audio: URL) async throws -> String {
+            let client = try APIClient(
+                baseURLString: settings.effectiveTranscriptionBaseURL, apiKey: apiKey,
+                requiresKey: settings.provider.needsKey, timeout: settings.transcriptionTimeout
+            )
+            return try await TranscriptionService(
+                client: client, model: settings.transcriptionModel, language: language.whisperCode ?? "",
+                vocabulary: settings.vocabulary, styleSample: language.whisperStyleSample
+            ).transcribe(fileURL: audio)
+        }
+
+        func llmClient() throws -> APIClient {
+            try APIClient(
+                baseURLString: settings.baseURL, apiKey: apiKey,
+                requiresKey: settings.provider.needsKey, timeout: settings.cleanupTimeout
+            )
+        }
+    }
+
+    /// On this Mac when the plan says so; if that fails and Auto allows it, the provider gets the same
+    /// recording, so nothing you said is lost.
+    private func transcribe(
+        session: Task<LiveTranscriptionSession, Error>?, plan: SpeechPlan, settings: AppSettings,
+        jobs: ProviderJobs, audio: URL
+    ) async throws -> String {
+        guard let session else { return try await jobs.transcribe(audio) }
+        do {
+            return try await session.value.finish()
+        } catch {
+            let needsDownload = (error as? OnDeviceError) == .needsDownload
+            if needsDownload, case .onDevice(let locale, let model) = plan {
+                Task { try? await OnDeviceSupport.shared.download(locale, model) }
+            }
+            let canFallBack = settings.speechEngine == .auto && DictationPipeline.hasProvider(settings)
+            guard canFallBack else {
+                if needsDownload {
+                    throw OnDeviceError.needsDownloadNow(SpeechLanguage.resolve(settings.language).englishName)
+                }
+                throw error
+            }
+            notice = needsDownload
+                ? "Downloading the on-device speech model; \(settings.provider.displayName) was used this time."
+                : "On-device transcription failed; \(settings.provider.displayName) was used instead."
+            return try await jobs.transcribe(audio)
+        }
+    }
+
+    /// Cleanup is a nice-to-have: if every option fails, your exact words are typed.
+    private func clean(
+        _ raw: String, plan: CleanupPlan, settings: AppSettings, jobs: ProviderJobs, context: AppContext
+    ) async -> String {
+        if plan == .onDevice {
+            let prompt = CleanupService.prompts(
+                rawTranscript: raw, vocabulary: settings.vocabulary, context: context, language: jobs.language)
+            if let text = try? await OnDeviceSupport.complete(system: prompt.system, user: prompt.user, temperature: 0) {
+                return TranscriptSanitizer.cleanedOutput(text)
+            }
+            guard settings.cleanupEngine == .auto, DictationPipeline.hasProvider(settings) else {
+                notice = "On-device cleanup failed, so your exact words were used."
+                return raw
+            }
+        }
+        do {
+            return try await CleanupService(
+                client: try jobs.llmClient(), model: settings.cleanupModel,
+                vocabulary: settings.vocabulary, context: context, language: jobs.language
+            ).clean(raw)
+        } catch {
+            notice = "Cleanup failed, so your exact words were used."
+            return raw
+        }
+    }
+
+    private func rewrite(
+        selection: String, instruction: String, plan: CleanupPlan, settings: AppSettings,
+        jobs: ProviderJobs, context: AppContext
+    ) async throws -> String {
+        switch plan {
+        case .none:
+            throw OnDeviceError.editNeedsModel
+        case .onDevice:
+            let prompt = EditService.prompts(
+                selection: selection, instruction: instruction, vocabulary: settings.vocabulary, context: context)
+            do {
+                let text = EditService.sanitize(try await OnDeviceSupport.complete(
+                    system: prompt.system, user: prompt.user, temperature: EditService.temperature))
+                if !text.isEmpty { return text }
+            } catch {
+                guard settings.cleanupEngine == .auto, DictationPipeline.hasProvider(settings) else { throw error }
+            }
+            guard DictationPipeline.hasProvider(settings) else { throw ProviderError.emptyResponse }
+            fallthrough
+        case .provider:
+            return try await EditService(
+                client: try jobs.llmClient(), model: settings.cleanupModel,
+                vocabulary: settings.vocabulary, context: context
+            ).rewrite(selection: selection, instruction: instruction)
         }
     }
 

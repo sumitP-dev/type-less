@@ -89,8 +89,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startShortcutMonitorWhenAllowed()
         updates.start()
 
-        let missingKey = settings.provider.needsKey && KeychainStore.read(account: settings.provider.keyAccount) == nil
-        let ready = !missingKey && PermissionsService.allGranted
+        // Learn what this Mac can do on its own before deciding whether a key is needed.
+        Task { @MainActor in
+            await OnDeviceSupport.shared.refresh()
+            self.showSetupIfNeeded()
+        }
+    }
+
+    /// True when dictation can work: on this Mac, or through a provider with a key.
+    static func canDictate(_ settings: AppSettings) -> Bool {
+        let plan = EngineRouting.speechPlan(
+            language: SpeechLanguage.resolve(settings.language), choice: settings.speechEngine,
+            capabilities: OnDeviceSupport.shared.capabilities, systemLocale: Locale.current.identifier
+        )
+        return plan.isOnDevice || DictationPipeline.hasProvider(settings)
+    }
+
+    private func showSetupIfNeeded() {
+        let settings = AppSettings.load()
+        let ready = AppDelegate.canDictate(settings) && PermissionsService.allGranted
         if !settings.hasCompletedOnboarding && ready {
             // Set up before the welcome guide existed: don't make them do it again.
             var updated = settings

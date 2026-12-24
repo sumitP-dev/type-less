@@ -69,7 +69,7 @@ enum ProviderPreset: String, CaseIterable, Identifiable {
 
     var keyHint: String {
         switch self {
-        case .groq: return "Free key from console.groq.com/keys. Stored in your Keychain."
+        case .groq: return "Free key from console.groq.com/keys. Optional when everything runs on this Mac. Stored in your Keychain."
         case .openai: return "Key from platform.openai.com/api-keys (needs credit). Stored in your Keychain."
         case .local: return "Runs on your Mac with Ollama + a Whisper server. Nothing leaves your computer. See the README."
         case .custom: return "Any OpenAI-compatible server. Leave blank if it needs no key."

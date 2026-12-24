@@ -24,9 +24,12 @@ struct EditService {
         return result
     }
 
-    static func requestBody(
-        model: String, selection: String, instruction: String, vocabulary: [String], context: AppContext
-    ) -> [String: Any] {
+    static let temperature = 0.2
+
+    /// The instructions and the message, shared by the provider and the on-device model.
+    static func prompts(
+        selection: String, instruction: String, vocabulary: [String], context: AppContext
+    ) -> (system: String, user: String) {
         var surroundings = context
         surroundings.selectedText = ""
         let user = ContextRules.promptSection(for: surroundings) + """
@@ -38,12 +41,19 @@ struct EditService {
         VOICE_COMMAND:
         \(instruction)
         """
+        return (EditPrompt.system + VocabularyPrompt.cleanupInstructions(for: vocabulary), user)
+    }
+
+    static func requestBody(
+        model: String, selection: String, instruction: String, vocabulary: [String], context: AppContext
+    ) -> [String: Any] {
+        let prompt = prompts(selection: selection, instruction: instruction, vocabulary: vocabulary, context: context)
         var body: [String: Any] = [
             "model": model,
-            "temperature": 0.2,
+            "temperature": temperature,
             "messages": [
-                ["role": "system", "content": EditPrompt.system + VocabularyPrompt.cleanupInstructions(for: vocabulary)],
-                ["role": "user", "content": user]
+                ["role": "system", "content": prompt.system],
+                ["role": "user", "content": prompt.user]
             ]
         ]
         CleanupService.addReasoningOptions(to: &body, model: model)

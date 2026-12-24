@@ -6,7 +6,7 @@ import SwiftUI
 /// Appears as soon as you press the shortcut; never takes focus or clicks.
 @MainActor
 final class RecordingOverlayController {
-    static let panelSize = NSSize(width: 400, height: 190)
+    static let panelSize = NSSize(width: 420, height: 250)
 
     private let pipeline: DictationPipeline
     private let model: OverlayModel
@@ -170,6 +170,7 @@ struct OverlayView: View {
     var body: some View {
         VStack(spacing: 4) {
             Spacer(minLength: 0)
+            liveCaption
             MascotView(mood: model.mood, level: pipeline.levels.last ?? 0, size: 58)
                 .scaleEffect(popped ? 1 : 0.4, anchor: .bottom)
                 .opacity(popped ? 1 : 0)
@@ -187,6 +188,43 @@ struct OverlayView: View {
         .onAppear {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) { popped = true }
         }
+    }
+
+    /// The words recognised so far (on-device engine), shown above Inky while you speak.
+    @ViewBuilder
+    private var liveCaption: some View {
+        if pipeline.phase.isRecording, !pipeline.isEditing, let caption = OverlayView.captionTail(pipeline.liveText) {
+            Text(caption)
+                .font(.tlSans(13.5))
+                .foregroundStyle(TLColor.ink)
+                .lineLimit(2)
+                .truncationMode(.head)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(TLColor.cream)
+                        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TLColor.ink.opacity(0.12)))
+                .frame(maxWidth: RecordingOverlayController.panelSize.width - 40)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+                .transition(.opacity)
+                .animation(.easeOut(duration: 0.12), value: caption)
+                .accessibilityLabel("Heard so far: \(caption)")
+        }
+    }
+
+    /// The end of the live text, so the newest words are always visible.
+    static func captionTail(_ text: String, limit: Int = 110) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard trimmed.count > limit else { return trimmed }
+        let tail = trimmed.suffix(limit)
+        let start = tail.firstIndex(of: " ").map { tail.index(after: $0) } ?? tail.startIndex
+        return "…" + tail[start...]
     }
 
     @ViewBuilder

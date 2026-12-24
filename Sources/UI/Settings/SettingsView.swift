@@ -26,6 +26,7 @@ struct SettingsView: View {
                 SettingsUI.section("Permissions") { permissions }
                 SettingsUI.section("Shortcut") { shortcut }
                 SettingsUI.section("Speaking language") { LanguagePicker(code: $settings.language) }
+                SettingsUI.section("Engine") { EngineSection(settings: $settings, providerKey: key(for: settings.provider)) }
                 SettingsUI.section("Provider") { provider }
                 SettingsUI.section("Cleanup") { cleanup }
                 SettingsUI.section("Context & Edit Mode") { smarts }
@@ -301,7 +302,7 @@ struct SettingsView: View {
         }
         keys = [:]
 
-        let missingKey = settings.provider.needsKey && KeychainStore.read(account: settings.provider.keyAccount) == nil
+        let missingKey = !AppDelegate.canDictate(settings)
         savedNote = !keySaved ? "Couldn't save the key to the Keychain."
             : missingKey ? "Saved. Add a \(settings.provider.displayName) key to start."
             : "Saved."

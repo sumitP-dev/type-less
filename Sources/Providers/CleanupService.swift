@@ -27,18 +27,25 @@ struct CleanupService {
         model: String, rawTranscript: String, vocabulary: [String] = [], context: AppContext = .empty,
         language: SpeechLanguage = .auto
     ) -> [String: Any] {
+        let prompt = prompts(rawTranscript: rawTranscript, vocabulary: vocabulary, context: context, language: language)
         var body: [String: Any] = [
             "model": model,
             "temperature": 0,
             "messages": [
-                ["role": "system", "content": CleanupPrompt.system + language.cleanupInstructions
-                    + VocabularyPrompt.cleanupInstructions(for: vocabulary)],
-                ["role": "user", "content": ContextRules.promptSection(for: context)
-                    + CleanupPrompt.user(rawTranscript: rawTranscript)]
+                ["role": "system", "content": prompt.system],
+                ["role": "user", "content": prompt.user]
             ]
         ]
         CleanupService.addReasoningOptions(to: &body, model: model)
         return body
+    }
+
+    /// The instructions and the message, shared by the provider and the on-device model.
+    static func prompts(
+        rawTranscript: String, vocabulary: [String] = [], context: AppContext = .empty, language: SpeechLanguage = .auto
+    ) -> (system: String, user: String) {
+        (CleanupPrompt.system + language.cleanupInstructions + VocabularyPrompt.cleanupInstructions(for: vocabulary),
+         ContextRules.promptSection(for: context) + CleanupPrompt.user(rawTranscript: rawTranscript))
     }
 
     /// Reasoning models (gpt-oss on Groq) answer faster with low effort and no reasoning text.

@@ -28,8 +28,10 @@
 
 ## Why type-less
 
-- **Free to run.** Uses [Groq](https://console.groq.com/keys)'s free tier by default. No subscription, no account with us.
-  Or run it **fully offline** on your own Mac.
+- **No key, no account, no internet** on macOS 26: speech-to-text runs on your Mac with Apple's on-device
+  models, with **live words** as you speak. Cleanup runs on-device too when Apple Intelligence is on.
+- **Free everywhere else.** Older Macs and extra languages use [Groq](https://console.groq.com/keys)'s free tier.
+  No subscription.
 - **Works everywhere you type**: Notes, Mail, Slack, Chrome, VS Code, Messages.
 - **Speaks your language.** 60+ languages, including Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada,
   Malayalam, Punjabi and Urdu, plus **Hinglish** typed in Roman letters.
@@ -46,11 +48,11 @@
 2. Open type-less. The first time, macOS says it can't verify the developer, because type-less is free and
    isn't registered with Apple's paid developer programme. Open **System Settings › Privacy & Security**,
    scroll down and click **Open Anyway**. You only do this once.
-3. The **welcome guide** walks you through two permissions, a free Groq key (with a **Test key** button) and
-   a practice run.
+3. The **welcome guide** walks you through two permissions and a practice run. On macOS 26 that's it; on older
+   Macs (or for extra languages) it also helps you add a free Groq key, with a **Test key** button.
 4. Recommended: **System Settings › Keyboard › "Press 🌐 key to" → Do Nothing**, so the emoji picker stays closed.
 
-Works on Apple Silicon and Intel Macs, macOS 13 Ventura or later. Each release lists a SHA-256 checksum you can
+Works on Apple Silicon and Intel Macs, macOS 13 Ventura or later. On-device dictation needs macOS 26. Each release lists a SHA-256 checksum you can
 check with `shasum -a 256 type-less-x.y.z.dmg`.
 
 ## Use
@@ -76,6 +78,20 @@ Select text, hold Fn  → speak an instruction to rewrite the selection (Edit Mo
 - **History** (menu bar › History…, ⌘Y): searchable, stored only on your Mac. Turn it off or clear it any time.
 - **Paste Last Dictation** from the menu if text ever lands in the wrong place.
 - **Open at login** and **update checks** in Settings › General.
+
+## Engines
+
+type-less picks the most private option that works for your language (Settings › Engine):
+
+| | Speech-to-text | Cleanup & Edit Mode |
+|---|---|---|
+| **On this Mac** (macOS 26) | Apple's on-device speech models: 50+ languages including English, Hindi, Spanish, French, German, Japanese, Chinese, Arabic, Russian. One-time model download per language, managed by macOS. Live preview. | Apple Intelligence (when it's switched on): English, French, German, Spanish, Japanese, Chinese and more |
+| **Provider** (fallback) | Whisper on Groq: Hinglish, Tamil, Telugu and other languages your Mac doesn't cover | Groq: every language |
+
+- **Auto** (default): on this Mac when possible, otherwise the provider. If something goes wrong on-device, the same
+  recording goes to the provider, so nothing you said is lost.
+- **Only this Mac**: nothing ever leaves your computer. Languages your Mac can't handle show a clear message.
+- Without Apple Intelligence or a key, your words are typed as heard, already punctuated.
 
 ## Providers
 
@@ -151,6 +167,7 @@ Each stage of the pipeline is its own folder:
 | `Sources/Hotkey` | Watches the trigger key and decides hold / hands-free / cancel |
 | `Sources/Audio` | Records a 16 kHz mono WAV to a private temp folder, deleted after use |
 | `Sources/Providers` | Speech-to-text and cleanup calls, presets, retries, key test |
+| `Sources/OnDevice` | Apple's on-device speech and language models, plus the rules for picking an engine |
 | `Sources/Languages` | The speaking languages, their scripts, and the language rules for Whisper and cleanup |
 | `Sources/Context` | Reads the app, selection and text near the cursor; redaction rules |
 | `Sources/EditMode` | Rewrites selected text from a spoken instruction |

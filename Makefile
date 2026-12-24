@@ -14,6 +14,9 @@ MIN_MACOS := 13.0
 BASE_FLAGS := -swift-version 5 -parse-as-library -sdk $(SDK)
 SWIFT_FLAGS := $(BASE_FLAGS) -target $(if $(filter universal,$(ARCH)),$(HOST_ARCH),$(ARCH))-apple-macosx$(MIN_MACOS)
 DMG := $(BUILD_DIR)/$(APP_NAME)-$(VERSION).dmg
+# FoundationModels (Apple Intelligence) only exists on macOS 26+: link it weakly so the app
+# still launches on macOS 13–15, where on-device cleanup is simply unavailable.
+LINK_FLAGS := -Xlinker -weak_framework -Xlinker FoundationModels
 
 # Sign with a stable local identity when it exists, so macOS keeps the Microphone and
 # Accessibility permissions across rebuilds. Falls back to ad-hoc signing ("-"), which
@@ -33,6 +36,7 @@ TEST_PRODUCTION_SOURCES := \
 	Sources/Providers/ProviderPreset.swift \
 	Sources/Providers/KeyTester.swift \
 	Sources/Languages/SpeechLanguage.swift \
+	Sources/OnDevice/EngineRouting.swift \
 	Sources/Updates/UpdateChecker.swift \
 	Sources/Hotkey/DictationShortcutStateMachine.swift \
 	Sources/Hotkey/ShortcutTrigger.swift \
@@ -54,12 +58,12 @@ all: $(MACOS_DIR)/$(APP_NAME)
 $(MACOS_DIR)/$(APP_NAME): $(SOURCES) Info.plist TypeLess.entitlements VERSION Resources/AppIcon.icns $(wildcard Resources/Fonts/*)
 	@mkdir -p "$(MACOS_DIR)" "$(RESOURCES)/Fonts"
 ifeq ($(ARCH),universal)
-	swiftc $(BASE_FLAGS) -O -target arm64-apple-macosx$(MIN_MACOS) -o "$(BUILD_DIR)/$(APP_NAME)-arm64" $(SOURCES)
-	swiftc $(BASE_FLAGS) -O -target x86_64-apple-macosx$(MIN_MACOS) -o "$(BUILD_DIR)/$(APP_NAME)-x86_64" $(SOURCES)
+	swiftc $(BASE_FLAGS) -O $(LINK_FLAGS) -target arm64-apple-macosx$(MIN_MACOS) -o "$(BUILD_DIR)/$(APP_NAME)-arm64" $(SOURCES)
+	swiftc $(BASE_FLAGS) -O $(LINK_FLAGS) -target x86_64-apple-macosx$(MIN_MACOS) -o "$(BUILD_DIR)/$(APP_NAME)-x86_64" $(SOURCES)
 	lipo -create -output "$(MACOS_DIR)/$(APP_NAME)" "$(BUILD_DIR)/$(APP_NAME)-arm64" "$(BUILD_DIR)/$(APP_NAME)-x86_64"
 	@rm -f "$(BUILD_DIR)/$(APP_NAME)-arm64" "$(BUILD_DIR)/$(APP_NAME)-x86_64"
 else
-	swiftc $(SWIFT_FLAGS) -O -o "$(MACOS_DIR)/$(APP_NAME)" $(SOURCES)
+	swiftc $(SWIFT_FLAGS) -O $(LINK_FLAGS) -o "$(MACOS_DIR)/$(APP_NAME)" $(SOURCES)
 endif
 	@cp Info.plist "$(CONTENTS)/Info.plist"
 	@plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(CONTENTS)/Info.plist"

@@ -19,6 +19,7 @@ struct WelcomeView: View {
     @State private var axStatus = PermissionsService.accessibility
     @State private var practiceText = ""
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @ObservedObject private var support = OnDeviceSupport.shared
 
     private let refresh = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -53,6 +54,7 @@ struct WelcomeView: View {
         .onAppear {
             apiKey = KeychainStore.read(account: settings.provider.keyAccount) ?? ""
         }
+        .task { await support.refresh() }
     }
 
     // MARK: - Steps
@@ -105,14 +107,34 @@ struct WelcomeView: View {
         }
     }
 
+    /// The on-device plan for the chosen language, when this Mac can dictate by itself.
+    private var onDevicePlan: (locale: String, model: OnDeviceSpeechModel)? {
+        let plan = EngineRouting.speechPlan(
+            language: SpeechLanguage.resolve(settings.language), choice: settings.speechEngine,
+            capabilities: support.capabilities, systemLocale: Locale.current.identifier)
+        if case .onDevice(let locale, let model) = plan { return (locale, model) }
+        return nil
+    }
+
     private var keyStep: some View {
         let preset = settings.provider
+        let local = onDevicePlan
         return VStack(alignment: .leading, spacing: 14) {
-            title(preset.needsKey ? "Connect \(preset.displayName)" : "Using \(preset.displayName)",
-                  subtitle: preset.needsKey
-                    ? "type-less sends your audio to \(preset.displayName) to turn it into text."
-                    : "No key needed.")
-            if preset == .groq {
+            if let local {
+                title("No key needed", subtitle: "type-less turns speech into text right on this Mac. Your voice never leaves it.")
+                onDeviceModelRow(local)
+                Text("Optional: add a free \(preset.displayName) key for Hinglish, languages this Mac doesn't cover, "
+                     + "and smarter cleanup when Apple Intelligence is off.")
+                    .font(.tlSans(13))
+                    .foregroundStyle(TLColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                title(preset.needsKey ? "Connect \(preset.displayName)" : "Using \(preset.displayName)",
+                      subtitle: preset.needsKey
+                        ? "type-less sends your audio to \(preset.displayName) to turn it into text."
+                        : "No key needed.")
+            }
+            if preset == .groq && local == nil {
                 tip("Groq is free for personal use. Sign in at console.groq.com, choose API Keys › Create API Key, "
                     + "then copy the key and paste it below.")
             }
@@ -131,6 +153,26 @@ struct WelcomeView: View {
             Text("Prefer OpenAI or running everything on your Mac? Change the provider any time in Settings.")
                 .font(.tlSans(12))
                 .foregroundStyle(TLColor.faint)
+        }
+    }
+
+    @ViewBuilder
+    private func onDeviceModelRow(_ plan: (locale: String, model: OnDeviceSpeechModel)) -> some View {
+        let key = OnDeviceSupport.key(plan.locale, plan.model)
+        if let progress = support.downloads[key] {
+            Label("Downloading the speech model… \(Int(progress * 100))%", systemImage: "arrow.down.circle")
+                .font(.tlSans(13)).foregroundStyle(TLColor.accent)
+        } else if support.isInstalled(plan.locale, plan.model) {
+            Label("Speech model ready", systemImage: "checkmark.seal.fill")
+                .font(.tlSans(13, .medium)).foregroundStyle(TLColor.accent)
+        } else {
+            HStack(spacing: 10) {
+                Label("One-time download of Apple's speech model", systemImage: "arrow.down.circle")
+                    .font(.tlSans(13)).foregroundStyle(TLColor.muted)
+                SettingsUI.outlineButton("Download") {
+                    Task { try? await support.download(plan.locale, plan.model) }
+                }
+            }
         }
     }
 

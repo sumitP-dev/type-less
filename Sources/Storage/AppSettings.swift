@@ -36,6 +36,10 @@ struct AppSettings: Equatable {
     var keepHistory: Bool = true
     /// Once a day, ask GitHub whether a newer version exists (no personal data is sent).
     var checkForUpdates: Bool = true
+    /// Where speech becomes text: on this Mac when possible (auto), only on this Mac, or the provider.
+    var speechEngine: EngineChoice = .auto
+    /// Where cleanup and Edit Mode run.
+    var cleanupEngine: EngineChoice = .auto
     /// The welcome guide has been finished (or skipped).
     var hasCompletedOnboarding: Bool = false
     /// Network timeouts. Not shown in the UI; change with `defaults write app.typeless …`.
@@ -50,6 +54,8 @@ struct AppSettings: Equatable {
         static let editModeEnabled = "editModeEnabled"
         static let keepHistory = "keepHistory"
         static let checkForUpdates = "checkForUpdates"
+        static let speechEngine = "speechEngine"
+        static let cleanupEngine = "cleanupEngine"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let transcriptionModel = "transcriptionModel"
         static let cleanupModel = "cleanupModel"
@@ -81,6 +87,8 @@ struct AppSettings: Equatable {
         settings.editModeEnabled = bool(defaults, Key.editModeEnabled, default: true)
         settings.keepHistory = bool(defaults, Key.keepHistory, default: true)
         settings.checkForUpdates = bool(defaults, Key.checkForUpdates, default: true)
+        settings.speechEngine = defaults.string(forKey: Key.speechEngine).flatMap(EngineChoice.init(rawValue:)) ?? .auto
+        settings.cleanupEngine = defaults.string(forKey: Key.cleanupEngine).flatMap(EngineChoice.init(rawValue:)) ?? .auto
         settings.hasCompletedOnboarding = bool(defaults, Key.hasCompletedOnboarding, default: false)
         if let raw = defaults.string(forKey: Key.trigger), let trigger = ShortcutTrigger(rawValue: raw) {
             settings.trigger = trigger
@@ -109,6 +117,8 @@ struct AppSettings: Equatable {
         defaults.set(editModeEnabled, forKey: Key.editModeEnabled)
         defaults.set(keepHistory, forKey: Key.keepHistory)
         defaults.set(checkForUpdates, forKey: Key.checkForUpdates)
+        defaults.set(speechEngine.rawValue, forKey: Key.speechEngine)
+        defaults.set(cleanupEngine.rawValue, forKey: Key.cleanupEngine)
         defaults.set(hasCompletedOnboarding, forKey: Key.hasCompletedOnboarding)
         // Timeouts are only written by `defaults write`; leave them untouched here.
         NotificationCenter.default.post(name: .typelessSettingsDidChange, object: nil)

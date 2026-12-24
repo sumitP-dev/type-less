@@ -30,5 +30,7 @@
 	<string>© 2026 sumitP-dev. Free and open source (MIT).</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>type-less records your voice while you hold Fn so it can turn it into text.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>type-less turns your speech into text on this Mac when you hold the dictation key.</string>
 </dict>
 </plist>

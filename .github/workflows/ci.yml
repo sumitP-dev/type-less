@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       # Pinned to an exact commit (v4.4.0) so a changed tag can't alter what runs here.
