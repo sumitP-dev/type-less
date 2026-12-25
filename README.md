@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/sumitP-dev/type-less/releases/latest"><b>Download for Mac</b></a> ·
+  <a href="https://sumitp-dev.github.io/type-less/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#use">Use</a> ·
   <a href="#build-from-source">Build from source</a> ·
@@ -143,6 +144,7 @@ make run            # build and launch
 | `make run` | Build and launch |
 | `make dmg` | Make a drag-to-Applications installer (`ARCH=universal` for Apple Silicon + Intel) |
 | `make icon` | Re-render the app icon from Inky's drawing code |
+| `make marketing` | Re-render the social preview card and website images (`docs/assets`) |
 | `make hooks` | Run the secret scan before every commit |
 
 ### Releasing

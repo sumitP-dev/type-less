@@ -51,7 +51,7 @@ TEST_PRODUCTION_SOURCES := \
 TEST_SOURCES := $(shell find Tests -name '*.swift' -type f | LC_ALL=C sort)
 TEST_RUNNER := $(BUILD_DIR)/TypeLessTests
 
-.PHONY: all run check typecheck test validate secrets hooks clean dev-identity reset-permissions icon dmg release
+.PHONY: all run check typecheck test validate secrets hooks clean dev-identity reset-permissions icon marketing dmg release
 
 all: $(MACOS_DIR)/$(APP_NAME)
 
@@ -94,6 +94,13 @@ icon:
 	iconutil -c icns -o Resources/AppIcon.icns "$(BUILD_DIR)/AppIcon.iconset"
 	@rm -r "$(BUILD_DIR)/AppIcon.iconset"
 	@echo "Updated Resources/AppIcon.png and Resources/AppIcon.icns"
+
+# Re-renders the social preview card and the website's Inky images (docs/assets). Results are committed.
+marketing:
+	@mkdir -p "$(BUILD_DIR)" docs/assets
+	swiftc $(SWIFT_FLAGS) -o "$(BUILD_DIR)/render-marketing" scripts/render-marketing.swift \
+		Sources/UI/Mascot/MascotView.swift Sources/UI/Theme/Colors.swift Sources/UI/Theme/Fonts.swift
+	"$(BUILD_DIR)/render-marketing" Resources/Fonts docs/assets
 
 # A drag-to-Applications disk image, made only with Apple's built-in tools.
 dmg: all
